@@ -37,6 +37,10 @@ def extra(c,namn,adm,kon):
     d.fill('#bFrom',str(nasta(1,45))); d.fill('#bTo',str(nasta(1,45))); d.click('.bilrad[data-g=ES]'); d.fill('#bNamn','Disk Kund'); d.fill('#bTel','070-174 06 61'); d.click('#bSubmit'); d.wait_for_selector('.klart')
     nr2=re.search(r'HC-\d+',d.inner_text('.klart')).group()
     b=d.evaluate(f"()=>HC.state().bokningar.find(b=>b.id==='{nr2}')"); ok(namn+' disk: kanal, ny, typ',b['kanal']=='disk' and b['ny']==False and b['typ']=='Skåp' and 'reserverad för Disk Kund' in d.inner_text('.k-ing'))
+    # full 9-sits byts aldrig tyst mot skåp
+    dag9=str(nasta(1,52)); d.evaluate(f"()=>HC.book({{group:'E',typ:'9-sits',from:'{dag9}',to:'{dag9}',km:1,namn:'Nio Kund',tel:'0701740664',kanal:'disk',ny:false}})")
+    for g in ('E9','E'):
+        d.goto(d.url.split('boka.html')[0]+f'boka.html?grupp={g}&from={dag9}&to={dag9}'); d.wait_for_selector('.bilrad.on'); ok(namn+f' full 9-sits via {g} sägs, byts inte',d.get_attribute('.bilrad.on','data-g')=='E9' and 'Fullbokad' in d.inner_text('#bSummary') and d.is_disabled('#bSubmit'))
     # fokus tillbaka efter stängd dialog
     adm.evaluate("document.querySelectorAll('.toast').forEach(t=>t.remove())")
     adm.click('[data-flik=idag]'); kn=adm.locator('[data-gor=ut]').first; ident=kn.get_attribute('data-id'); kn.click(); adm.wait_for_selector('#dForm'); adm.keyboard.press('Escape'); adm.wait_for_selector('#dlg',state='detached'); adm.wait_for_timeout(100)
@@ -44,8 +48,11 @@ def extra(c,namn,adm,kon):
     # bränslevarning
     adm.click('[data-flik=idag]'); adm.locator('[data-gor=in]').first.click(); adm.wait_for_selector('#dBr'); ok(namn+' bränsle börjar på utlämningens',adm.input_value('#dBr')=='Full' and adm.is_hidden('#dBrVarn'))
     adm.select_option('#dBr','1/2'); ok(namn+' bränslevarning',adm.is_visible('#dBrVarn') and adm.input_value('#dOt')=='Drivmedel')
-    adm.fill('#dKm',str(int(adm.get_attribute('#dKm','min'))+90000)); adm.screenshot(path=UT+namn+'-12-bransle.png')
+    adm.fill('#dKm',str(int(adm.input_value('#dKmUt'))+90000)); adm.screenshot(path=UT+namn+'-12-bransle.png')
     adm.click('#dForm button[type=submit]'); adm.wait_for_selector('#dFel:not([hidden])'); ok(namn+' orimlig sträcka frågar','Stämmer' in adm.inner_text('#dFel'))
+    ut=adm.input_value('#dKmUt'); adm.click('#dRatta'); adm.fill('#dKmUt',''); ok(namn+' tomt rättafält ger inget pris',adm.locator('#dPris .d-tot').count()==0 and adm.is_hidden('#dFel'))
+    adm.fill('#dKmUt',str(int(ut)-1)); ok(namn+' för lågt utlämningsvärde ger inget pris',adm.locator('#dPris .d-tot').count()==0)
+    adm.fill('#dKmUt',ut); ok(namn+' rätt värde ger pris igen',adm.locator('#dPris .d-tot').count()==1)
     adm.click('#dForm button[type=submit]'); adm.wait_for_selector('#dOkF'); ok(namn+' andra klicket godtar',True); adm.keyboard.press('Escape'); adm.wait_for_selector('#dlg',state='detached'); adm.wait_for_timeout(100)
     ok(namn+' fokus på fliken när knappen är borta',fokus(adm)[2]=='idag')
     # bil ur drift med bokning

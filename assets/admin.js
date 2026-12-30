@@ -247,8 +247,10 @@
     function kmUt() { return +$('dKmUt').value || 0; }
     function sen() { return !!$('dSen') && $('dSen').checked; }
     function visaPris() {
-      var q = P.settle(Object.assign({}, b, { km_out: kmUt() }), +$('dKm').value || 0, dag, sen()), t = tillagg();
-      $('dPris').innerHTML = !q ? '<p class="aempty">' + (+$('dKm').value > 0 ? 'Mätaren är lägre än vid utlämningen. Rätta det värde som är fel.' : 'Fyll i mätarställningen så räknas slutpriset ut.') + '</p>' :
+      $('dFel').hidden = true;
+      var utOk = kmUt() > 0 && kmUt() >= (b.matare_fore || 0);
+      var q = utOk ? P.settle(Object.assign({}, b, { km_out: kmUt() }), +$('dKm').value || 0, dag, sen()) : null, t = tillagg();
+      $('dPris').innerHTML = !q ? '<p class="aempty">' + (!utOk ? 'Fyll i mätarställningen vid utlämningen' + (b.matare_fore ? ', lägst ' + b.matare_fore + ' km.' : '.') : +$('dKm').value > 0 ? 'Mätaren är lägre än vid utlämningen. Rätta det värde som är fel.' : 'Fyll i mätarställningen så räknas slutpriset ut.') + '</p>' :
         '<p class="korda">' + q.korda + ' km körda, ' + (q.ingar === Infinity ? 'fri körsträcka' : q.ingar + ' km ingår') + (q.forsenad ? '. Försenad ' + q.forsenad + ' dygn, räknas till i dag' : '') + (q.plan === 'helg' ? '. Helgpaketet gäller till måndag 07:00' : '') + '.</p>' +
         rader(q.rader.concat(t.ore ? [{ t: t.t || 'Tillägg', antal: 1, apris: t.ore, v: t.ore }] : [])) + '<p class="d-tot"><span>Slutpris</span><b>' + P.kr(q.total + t.ore) + '</b></p>';
     }
