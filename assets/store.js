@@ -101,9 +101,13 @@
   }
   function add(b) {
     var list = load();
-    b.id = 'HC' + String(Date.now()).slice(-6);
+    /* Flera bokningar kan skapas samma millisekund, id måste ändå vara unikt */
+    var n = Date.now() % 1000000, id;
+    do { id = 'HC' + ('00000' + n).slice(-6); n = (n + 1) % 1000000; }
+    while (list.some(function (x) { return x.id === id; }));
+    b.id = id;
     b.created = new Date().toISOString();
-    b.status = 'ny';
+    b.status = b.status || 'ny';
     list.push(b);
     save(list);
     return b;
@@ -126,22 +130,26 @@
     }).length;
   }
 
-  /* Demodata så adminvyn aldrig står tom vid en visning */
+  /* Demodata så adminvyn aldrig står tom vid en visning.
+     Äldre demobokningar sparades utan pris och med fel status. De byts ut här,
+     riktiga bokningar från boka.html har alltid ett pris och lämnas orörda. */
   function seedIfEmpty() {
-    if (load().length) return;
+    var all = load(), ok = all.filter(function (b) { return b.pris != null; });
+    if (all.length && ok.length === all.length) return;
+    save(ok);
     var t = new Date(), today = iso(t);
     var demo = [
-      { group: 'C', from: addDays(today, -1), to: addDays(today, 2), km: 400, fri: false, self: true,
+      { group: 'C', from: addDays(today, -1), to: addDays(today, 2), km: 280, fri: false, self: true,
         namn: 'Anna Lind', tel: '070 123 45 67', epost: 'anna@exempel.se', status: 'ute', km_out: 45120 },
       { group: 'F', from: today, to: addDays(today, 1), km: 90, fri: false, self: false,
         namn: 'Bygg & Co AB', tel: '031 45 67 89', epost: 'order@byggco.se', status: 'bekraftad' },
-      { group: 'A', from: addDays(today, 2), to: addDays(today, 5), km: 700, fri: false, self: false,
+      { group: 'A', from: addDays(today, 2), to: addDays(today, 5), km: 250, fri: false, self: false,
         namn: 'Erik Sund', tel: '073 987 65 43', epost: 'erik@exempel.se', status: 'ny' },
       { group: 'E', from: addDays(today, -4), to: addDays(today, -1), km: 250, fri: false, self: true,
         namn: 'IK Ungdom', tel: '076 222 11 00', epost: 'kansli@ikungdom.se', status: 'klar',
         km_out: 88010, km_in: 88395 }
     ];
-    demo.forEach(function (d) { add(d); });
+    demo.forEach(function (d) { d.pris = quote(d).total; add(d); });
   }
 
   w.HC = {
