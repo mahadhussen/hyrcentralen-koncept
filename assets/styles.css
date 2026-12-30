@@ -251,7 +251,7 @@ footer .concept{color:var(--muted);font-size:12px;margin-top:8px}
 .nar{border:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;gap:14px;align-items:end;padding-bottom:26px;border-bottom:1px solid var(--line2)}
 .nar .field{margin:0}.nar .field input{width:100%;min-height:48px;background:var(--surface)}
 #kmField.av{opacity:.45}
-@media(max-width:900px){.nar{grid-template-columns:repeat(2,minmax(0,1fr))}.nar .field input{min-width:0}#kmField{grid-column:1/-1}}
+@media(max-width:900px){.nar{grid-template-columns:repeat(2,minmax(0,1fr))}.nar .field input{min-width:0}.nar .switch{align-self:stretch}#kmField{grid-column:1/-1}}
 .bookgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,28vw,520px);gap:clamp(24px,3vw,56px);align-items:start;padding-top:26px}
 .valj{padding:0}
 .valjtopp{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:6px}
