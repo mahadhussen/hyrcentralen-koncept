@@ -1,5 +1,5 @@
 <!doctype html><html lang="sv"><head><meta charset="utf-8">
-<title>Hyrcentralen — Boka bil</title>
+<title>Hyrcentralen, boka bil</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/png" href="assets/logo.png">
@@ -17,8 +17,8 @@
       <div class="field"><label for="bFrom">Hämta</label><input type="date" id="bFrom" required></div>
       <div class="field"><label for="bTo">Lämna</label><input type="date" id="bTo" required></div>
       <div class="field" id="kmField"><label for="bKm">Ungefär hur många km?</label><input type="number" id="bKm" min="0" step="10" value="100" inputmode="numeric"></div>
-      <label class="switch"><input type="checkbox" id="bFri"> Fria km</label>
-      <label class="switch"><input type="checkbox" id="bSelf"> Lägre självrisk</label>
+      <label class="switch"><input type="checkbox" id="bFri"> <span id="lFri">Fria km</span></label>
+      <label class="switch"><input type="checkbox" id="bSelf"> <span id="lSelf">Lägre självrisk</span></label>
     </fieldset>
     <div class="bookgrid">
       <section class="valj" aria-labelledby="valjRub"><div class="valjtopp"><h2 id="valjRub">Lediga bilar</h2><p id="bPeriod" aria-live="polite"></p></div>
@@ -38,7 +38,7 @@
 <footer><div class="wrap">
   <img class="flogo" src="assets/logo.png" alt="Hyrcentralen">
   <div class="fnav"><a href="bilar.html">Bilar</a><a href="priser.html">Priser</a><a href="avtalskund.html">Avtalskund</a><a href="forsakringshyra.html">Försäkringshyra</a><a href="kontakt.html">Kontakt</a></div>
-  <div class="copyr">© 2026 Hyrcentralen Väst · Alla priser inkl. moms · Integritetspolicy · Cookies · <a class="stafflink" href="admin.html">Personal</a></div>
+  <div class="copyr">© 2026 Hyrcentralen Väst · Alla priser inkl. moms · <a class="stafflink" href="admin.html">Personal</a></div>
   <div class="concept">Konceptförslag, inte Hyrcentralens officiella sida.</div>
 </div></footer>
 <script src="assets/data.js"></script><script src="assets/pris.js"></script><script src="assets/store.js"></script><script src="assets/boka.js"></script>
