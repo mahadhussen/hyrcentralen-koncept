@@ -27,6 +27,7 @@ def extra(c,namn,adm,kon):
     ok(namn+' ung förare nämns','under 24' in k.inner_text('.sumfine'))
     k.fill('#bNamn','Helg Kund'); k.fill('#bTel','070-174 06 60'); k.fill('#bEpost','fel'); k.click('#bSubmit'); k.wait_for_selector('#bErr:not([hidden])'); ok(namn+' e-post kontrolleras','e-post' in k.inner_text('#bErr'))
     k.fill('#bEpost',''); k.click('#bSubmit'); k.wait_for_selector('.klart'); nr=re.search(r'HC-\d+',k.inner_text('.klart')).group()
+    ok(namn+' bilden på bekräftelsen har rätt form',k.evaluate("()=>{const r=document.querySelector('.k-bild img').getBoundingClientRect();return Math.abs(r.width/r.height-1.5)<.05}"))
     ok(namn+' villkor i bekräftelsen','07:00' in k.inner_text('.helgvillkor') and 'bokning='+nr in k.url)
     k.reload(); k.wait_for_selector('.klart'); ok(namn+' omladdning visar samma bokning',nr in k.inner_text('.klart'))
     k.click('#kAv'); ok(namn+' avboka kräver två klick',k.inner_text('#kAv')=='Ja, avboka' and 'avbokad' not in k.inner_text('#kRub'))
