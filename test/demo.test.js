@@ -176,6 +176,12 @@ test('B2: hellre en bil som inte är försenad hos någon annan', async () => {
   assert.equal(H.lediga('C', d, d)[0].id, sen.bil);
   assert.notEqual((await H.book({ ...kund, group: 'C', from: d, to: d })).bil, sen.bil);
 });
+test('B3: helgvalet består även när kunden gissat många km', async () => {
+  const H = varld().HC, t = H.idag(); let f = P.addDays(t, 20); while (P.parse(f).getDay() !== 5) f = P.addDays(f, 1);
+  const m = P.addDays(f, 3), b = await H.book({ ...kund, group: 'A', from: f, to: m, helg: true, km: 5000 });
+  assert.equal(b.helg, true); assert.equal(P.settle({ ...b, km_out: 1000 }, 1100, m).total, 95000);
+  assert.equal((await H.book({ ...kund, group: 'E', typ: 'Skåp', from: f, to: m, helg: true })).helg, false, 'helg dyrare än tre dygn');
+});
 test('B3: helg sparas på bokningen', async () => {
   const { H, P } = med(() => {}), f = fredag(H, P), m = P.addDays(f, 3);
   const b = await H.book({ ...kund, group: 'A', from: f, to: m, helg: true });

@@ -10,6 +10,11 @@
   var radFor = function (key) { return VAL.filter(function (x) { return x.key === key; })[0]; };
   var HELGVILLKOR = 'Lämna senast måndag 07:00. Lämnar du senare räknas vanligt pris.';
 
+  /* Fotot för grupp E är en skåpbil. 9-sitsen får en skylt tills Hyrcentralens egen bild finns. */
+  function bild(g, typ) {
+    return typ === '9-sits' ? '<span class="skylt" aria-hidden="true"><b>9</b>platser</span>' : '<img src="assets/car-' + g + '.jpg" alt="" width="190" height="120">';
+  }
+
   /* ta emot val från startsidan, bilsidan och priskalkylen */
   var from = P.giltigt(q.get('from')) && q.get('from') >= idag ? q.get('from') : idag;
   var to = P.giltigt(q.get('to')) && q.get('to') >= from ? q.get('to') : P.addDays(from, Math.min(tal('dagar') || 1, 60));
@@ -26,7 +31,7 @@
 
   $('bList').innerHTML = VAL.map(function (v) {
     return '<label class="bilrad" data-g="' + v.key + '"><input type="radio" name="grupp" value="' + v.key + '">' +
-      '<img src="assets/car-' + v.group + '.jpg" alt="" width="190" height="120">' +
+      bild(v.group, v.typ) +
       '<span class="b-namn"><b>' + esc(v.namn) + '</b><span>' + esc(v.modell) + '</span><span>Grupp ' + v.group + (v.platser ? ', ' + esc(v.platser) : '') + '</span></span>' +
       '<span class="b-ledig"></span><span class="b-pris"><b></b><span></span></span></label>';
   }).join('');
@@ -151,7 +156,7 @@
       idisk ? 'Bilen är reserverad för ' + esc(b.namn) + '. Ge kunden bokningsnumret.' : 'Bokningen är klar och bilen är reserverad. Du behöver inte ringa.';
     var ny = 'boka.html' + (idisk ? '?kanal=disk' : '');
     document.querySelector('.nav-cta').href = ny;
-    m.innerHTML = '<div class="klart"><div class="k-bild"><img src="assets/car-' + b.group + '.jpg" alt=""></div><div class="k-text">' +
+    m.innerHTML = '<div class="klart"><div class="k-bild">' + bild(b.group, b.typ) + '</div><div class="k-text">' +
       '<h1 tabindex="-1" id="kRub">' + rubrik + '</h1>' +
       '<p class="k-ing">' + ing + '</p>' +
       '<dl><dt>Bokning</dt><dd>' + b.id + '</dd>' + (idisk ? '<dt>Kund</dt><dd>' + esc(b.namn) + ', ' + esc(b.tel) + '</dd>' : '') +

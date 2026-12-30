@@ -120,7 +120,8 @@
       helg: o.helg === true, status: 'bokad', kanal: o.kanal || 'webb', ny: o.ny !== false, skapad: Date.now() };
     if (bil.typ) b.typ = bil.typ;
     var q = P.quote(b);
-    b.helg = q.plan === 'helg';
+    /* Valet består även om kunden gissat många km: slutpriset räknas på faktisk sträcka. */
+    b.helg = b.helg && P.quote({ group: b.group, from: b.from, to: b.to, km: 0, fri: b.fri, helg: true }).plan === 'helg';
     b.pris = q.total;
     s.bokningar.push(b);
     return b;
