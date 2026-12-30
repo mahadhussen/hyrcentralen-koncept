@@ -32,9 +32,9 @@
 
 <section class="wrap" id="kalkyl"><div class="sec-head center"><span class="eyebrow">Priskalkyl</span><h2>Vad kostar din resa?</h2></div>
   <div class="calc"><div class="calc-in">
-    <div class="field"><label>Bilklass</label><select id="cGroup"><option value="A">Grupp A, Liten</option><option value="B">Grupp B, Mellan / Kombi</option><option value="C">Grupp C, Komfort / Kombi</option><option value="D">Grupp D, Stor / 7-sits</option><option value="E">Grupp E, 9-sits</option><option value="F">Grupp F, Skåpbil 10–14 m³</option><option value="G">Grupp G, Skåpbil 18 m³</option></select></div>
-    <div class="field"><label>Antal dygn</label><input id="cDays" type="number" min="1" max="60" value="3"></div>
-    <div class="field"><label>Ungefärlig körsträcka (km)</label><input id="cKm" type="number" min="0" step="10" value="450"></div>
+    <div class="field"><label for="cGroup">Bilklass</label><select id="cGroup"><option value="A">Grupp A, Liten</option><option value="B">Grupp B, Mellan / Kombi</option><option value="C">Grupp C, Komfort / Kombi</option><option value="D">Grupp D, Stor / 7-sits</option><option value="E9">Grupp E, 9-sits</option><option value="ES">Grupp E, Skåpbil 6 till 9 m³</option><option value="F">Grupp F, Skåpbil 10–14 m³</option><option value="G">Grupp G, Skåpbil 18 m³</option></select></div>
+    <div class="field"><label for="cDays">Antal dygn</label><input id="cDays" type="number" min="1" max="60" value="3"></div>
+    <div class="field"><label for="cKm">Ungefärlig körsträcka (km)</label><input id="cKm" type="number" min="0" step="10" value="450"></div>
     <label class="chkrow"><input id="cFri" type="checkbox"> Fria km (obegränsat) i stället för 100 km/dygn</label>
     <label class="chkrow"><input id="cRed" type="checkbox"> Lägg till självriskreducering</label>
   </div><div class="calc-out"><span class="lbl">Beräknad total</span><div class="calc-total"><span id="cTotal"></span></div>
@@ -45,7 +45,7 @@
 
 <section class="band"><div class="wrap"><div class="sec-head center"><span class="eyebrow">Villkor</span><h2>Bra att veta</h2></div>
   <div class="vgrid">
-    <div class="vcard"><h3>Två sätt att köra</h3><p><b>Med kilometer:</b> 100 km/dygn (700 km/vecka) ingår, sedan pris per km. <b>Fria km:</b> lite dyrare men <span class="k">obegränsad</span> körsträcka.</p></div>
+    <div class="vcard"><h3>Två sätt att köra</h3><p><b>Med kilometer:</b> 100 km/dygn (700 km/vecka) ingår, sedan pris per km. <b>Fria km:</b> högre pris men <span class="k">obegränsad</span> körsträcka.</p></div>
     <div class="vcard"><h3>Vid skada på fordon</h3><p>Med självriskreducering: <span class="k">2 500 kr</span> (A–D), <span class="k">5 000 kr</span> (E–G). Utan: 10 000 / 15 000 kr.</p></div>
     <div class="vcard"><h3>Självriskreducering</h3><p><span class="k">60 kr/dygn</span> (A–D), 100 kr (E), 150 kr (F–G).</p></div>
     <div class="vcard"><h3>Ung förare</h3><p>Under 24 år: ungdomssjälvrisk <span class="k">1 500 kr</span>.</p></div>
@@ -75,11 +75,11 @@ modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 modal.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const l=[...modal.querySelectorAll('button,a[href]')],i=l.indexOf(document.activeElement);e.preventDefault();l[(i+(e.shiftKey?-1:1)+l.length)%l.length].focus();});
 document.querySelectorAll('tbody tr').forEach(tr=>{tr.addEventListener('click',()=>{tr.focus();openG(tr.dataset.g);});tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openG(tr.dataset.g);}});});
 const el=['cGroup','cDays','cKm','cFri','cRed'].map(i=>document.getElementById(i));
-function calc(){const g=el[0].value,days=Math.min(60,Math.max(1,parseInt(el[1].value)||1)),km=Math.max(0,parseInt(el[2].value)||0),fri=el[3].checked,red=el[4].checked,P=HCPris;
-const p=P.quote({group:g,days,km,fri,self:red});document.getElementById('cTotal').textContent=P.kr(p.total);document.getElementById('cSummary').textContent=`Grupp ${g}, ${days} dygn, ${fri?'fria km':km+' km'}`;
+function calc(){const val=el[0].value,g=val[0],days=Math.min(60,Math.max(1,parseInt(el[1].value)||1)),km=Math.max(0,parseInt(el[2].value)||0),fri=el[3].checked,red=el[4].checked,P=HCPris;
+const p=P.quote({group:g,days,km,fri,self:red});document.getElementById('cTotal').textContent=P.kr(p.total);document.getElementById('cSummary').textContent=`${el[0].selectedOptions[0].text}, ${days} dygn, ${fri?'fria km':km+' km'}`;
 document.getElementById('cBreak').innerHTML=p.rader.map(r=>`<li><span>${r.t}${r.antal>1?`, ${r.antal} × ${P.kr(r.apris)}`:''}</span><b>${P.kr(r.v)}</b></li>`).join('');
 const h=document.getElementById('cHint'),t=p.plan==='vecka'&&p.sparat>0?`Veckopriset är valt åt dig. Det är ${P.kr(p.sparat)} billigare än dygnspris.`:p.friBilligare?`Med fria km blir det ${P.kr(p.friBilligare)} billigare.`:'';h.textContent=t;h.className=t?'hint show':'hint';
-document.getElementById('cBook').href=`boka.html?grupp=${g}&dagar=${days}&km=${km}${fri?'&fri=1':''}${red?'&self=1':''}`;}
+document.getElementById('cBook').href=`boka.html?grupp=${val}&dagar=${days}&km=${km}${fri?'&fri=1':''}${red?'&self=1':''}`;}
 el.forEach(e=>e.addEventListener('input',calc));calc();
 </script>
 <script src="assets/nav.js"></script></body></html>

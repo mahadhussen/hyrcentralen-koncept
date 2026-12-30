@@ -50,12 +50,13 @@
     if (falt) { $(falt).setAttribute('aria-invalid', 'true'); $(falt).focus(); }
   }
 
-  /* Länken kan peka ut en rad (E9, ES) eller en hel grupp (E). Gruppen ger första lediga raden. */
+  /* Länken kan peka ut en rad (E9, ES) eller en hel grupp (E). Gruppen ger sin första rad.
+     Är den full sägs det: sorten byts aldrig tyst från 9-sits till skåp. */
   function forstaVal(fria) {
     var g = q.get('grupp'), ledig = function (v) { return fria[v.key]; };
     if (radFor(g)) return g;
     var iGrupp = VAL.filter(function (v) { return v.group === g; });
-    var v = iGrupp.filter(ledig)[0] || iGrupp[0] || VAL.filter(ledig)[0];
+    var v = iGrupp[0] || VAL.filter(ledig)[0];
     return v ? v.key : null;
   }
 

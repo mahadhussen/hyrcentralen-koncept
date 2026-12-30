@@ -154,10 +154,11 @@
       var v = bilen(s, bil), km = Math.round(p.km);
       if (!(km > 0)) throw fel('km', 'Fyll i mätarställningen.');
       if (km < v.matare) throw fel('km', 'Mätaren visade senast ' + v.matare + ' km. Den kan inte visa mindre.');
+      if (km - v.matare > 1000 && !p.saker) throw fel('rimlig', 'Mätaren visade senast ' + v.matare + ' km. Stämmer ' + km + '? Tryck en gång till för att godta.');
       if (!p.sign) throw fel('sign', 'Kunden behöver skriva under eller skriva sitt namn.');
       if (b.from < dag && P.REGLER.senHamtning === 'fran_hamtning') b.from = dag;
       b.to = till; b.pris = P.quote(b).total;
-      b.bil = bil; b.status = 'ute'; b.ny = false; b.km_out = km; v.matare = km;
+      b.bil = bil; b.status = 'ute'; b.ny = false; b.matare_fore = v.matare; b.km_out = km; v.matare = km;
       b.bransle_ut = p.bransle; b.skador_ut = p.skador || []; b.not_ut = p.not || ''; b.sign = p.sign;
       delete b.demo;
       return b;
@@ -177,6 +178,11 @@
     return tx(function (s) {
       var b = hitta(s, id);
       kravStatus(b, 'ute', 'Bilen är redan återlämnad.');
+      /* Skrevs fel mätarställning vid utlämningen kan personalen rätta den här. */
+      if (p.kmUt != null && Math.round(p.kmUt) !== b.km_out) {
+        if (!(p.kmUt > 0) || p.kmUt < (b.matare_fore || 0)) throw fel('kmUt', 'Mätaren vid utlämningen kan inte vara lägre än ' + (b.matare_fore || 1) + ' km.');
+        b.km_out = Math.round(p.kmUt);
+      }
       if (!(p.km >= b.km_out)) throw fel('km', 'Mätaren kan inte visa mindre än vid utlämningen (' + b.km_out + ' km).');
       if (p.ovrigt && p.ovrigt.ore > 0 && !p.ovrigt.t) throw fel('ovrigt', 'Skriv vad tillägget gäller.');
       var km = Math.round(p.km), korda = km - b.km_out, dygn = P.days(b.from, idag()) || 1;
@@ -240,7 +246,7 @@
         tel: '070-174 06 ' + (10 + n), epost: '', kanal: n % 2 ? 'disk' : 'webb', ny: false }, v);
       b.demo = true;
       if (r[5] === 'bokad') return;
-      b.status = r[5]; b.km_out = v.matare; b.bransle_ut = 'Full'; b.skador_ut = []; b.sign = { namn: r[4] };
+      b.status = r[5]; b.km_out = b.matare_fore = v.matare; b.bransle_ut = 'Full'; b.skador_ut = []; b.sign = { namn: r[4] };
       if (r[5] === 'klar') {
         b.km_in = v.matare = b.km_out + r[6]; b.inlamnad = b.to; b.bransle_in = 'Full'; b.skador_in = [];
         fakturera(s, b, P.settle(b, b.km_in, b.to), null, b.to).status = n === 16 ? 'godkand' : 'utkast';

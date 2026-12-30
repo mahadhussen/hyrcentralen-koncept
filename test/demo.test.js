@@ -219,6 +219,16 @@ test('B5: mätaren går aldrig bakåt och orimliga sträckor måste bekräftas',
   assert.equal(H.bil(H.state(), b.bil).matare, m + 1006);
   H.state().bokningar.filter(x => x.status === 'klar').forEach(x => assert.ok(H.bil(H.state(), x.bil).matare >= x.km_in));
 });
+test('mätaren vid utlämning: stort hopp frågas, fel värde går att rätta vid mottagning', async () => {
+  const H = varld().HC, t = H.idag(), b = await H.book({ ...kund, group: 'A', from: t, to: P.addDays(t, 2) }), m = H.bil(H.state(), b.bil).matare, sign = { namn: 'T' };
+  await assert.rejects(H.handOut(b.id, { km: m * 10, sign }), e => e.kod === 'rimlig');
+  await H.handOut(b.id, { km: m * 10, sign, saker: true });
+  await assert.rejects(H.takeBack(b.id, { km: m + 150 }), e => e.kod === 'km');
+  await assert.rejects(H.takeBack(b.id, { km: m + 150, kmUt: m - 1 }), e => e.kod === 'kmUt');
+  await assert.rejects(H.takeBack(b.id, { km: m + 150, kmUt: 0 }), e => e.kod === 'kmUt');
+  const f = await H.takeBack(b.id, { km: m + 150, kmUt: m });
+  assert.equal(f.total, 106000); assert.equal(H.bil(H.state(), b.bil).matare, m + 150);
+});
 test('B6: bil ur drift flyttar kommande bokningar till samma slags bil', async () => {
   const { H, P, t } = med(() => {}), d = P.addDays(t, 30);
   const a = await H.book({ ...kund, group: 'E', typ: 'Skåp', from: d, to: d });

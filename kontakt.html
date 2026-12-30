@@ -14,9 +14,9 @@
 <section class="phead"><div class="wrap"><span class="eyebrow">Kontakt</span><h1>Hör av dig</h1><p>Boka online dygnet runt, eller kontakta oss så hjälper vi dig välja rätt bil för rätt pris.</p></div></section>
 <section class="wrap"><div class="kontakt">
   <form class="kform" onsubmit="return false" aria-label="Kontaktformulär (demo)">
-    <div class="field"><label>Namn</label><input type="text" placeholder="Ditt namn"></div>
-    <div class="field"><label>E-post</label><input type="email" placeholder="du@exempel.se"></div>
-    <div class="field"><label>Meddelande</label><textarea rows="4" placeholder="Vad kan vi hjälpa dig med?"></textarea></div>
+    <div class="field"><label for="kNamn">Namn</label><input id="kNamn" autocomplete="name" type="text" placeholder="Ditt namn"></div>
+    <div class="field"><label for="kEpost">E-post</label><input id="kEpost" autocomplete="email" type="email" placeholder="du@exempel.se"></div>
+    <div class="field"><label for="kMed">Meddelande</label><textarea id="kMed" rows="4" placeholder="Vad kan vi hjälpa dig med?"></textarea></div>
     <button class="btn btn-primary" type="submit">Skicka <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <p class="demo-note">Demoformulär. Skickar inget i konceptversionen.</p>
   </form>

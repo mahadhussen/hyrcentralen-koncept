@@ -183,7 +183,7 @@
   function las(d) { return { km: +$('dKm').value || 0, bransle: $('dBr').value, not: $('dNot').value.trim(), skador: [].map.call(d.querySelectorAll('.skador input:checked'), function (x) { return x.value; }) }; }
 
   function lamnaUt(b) {
-    var dag = H.idag(), s = H.state(), passerad = b.to < dag, forraBil = null;
+    var dag = H.idag(), s = H.state(), passerad = b.to < dag, forraBil = null, sakerKm = null;
     var d = dialog('Lämna ut till ' + esc(b.namn), under(b), '<form id="dForm">' +
       (b.from < dag ? '<p class="varning">Hämtningen är senare än bokat (' + H.datum(b.from) + '). Hyran räknas från i dag.</p>' : '') +
       '<div id="dBilVarn"></div>' +
@@ -224,8 +224,8 @@
     period();
     $('dForm').addEventListener('submit', function (e) {
       e.preventDefault(); var p = las(d), n = $('sNamn').value.trim();
-      p.bil = $('dBil').value; p.to = $('dAter').value; p.sign = ritat ? { bild: c.toDataURL('image/png') } : n ? { namn: n } : null;
-      H.handOut(b.id, p).then(function () { d.close(); toast(p.bil + ' är utlämnad till ' + b.namn + '.'); }, fel);
+      p.bil = $('dBil').value; p.to = $('dAter').value; p.sign = ritat ? { bild: c.toDataURL('image/png') } : n ? { namn: n } : null; p.saker = p.km === sakerKm;
+      H.handOut(b.id, p).then(function () { d.close(); toast(p.bil + ' är utlämnad till ' + b.namn + '.'); }, function (f) { if (f.kod === 'rimlig') sakerKm = p.km; fel(f); });
     });
   }
 
@@ -236,15 +236,18 @@
     var d = dialog('Ta emot från ' + esc(b.namn), under(b) + ', ' + b.bil, '<form id="dForm">' +
       '<dl class="fakta"><dt>Bränsle vid utlämning</dt><dd>' + esc(ut) + '</dd><dt>Skador vid utlämning</dt><dd>' + esc(skadorUt || 'Inga noterade') + '</dd>' +
       (b.not_ut ? '<dt>Anteckning vid utlämning</dt><dd>' + esc(b.not_ut) + '</dd>' : '') + '</dl>' +
-      '<div class="fieldrow2"><div class="field"><label for="dKm">Mätarställning, km (ut ' + b.km_out + ')</label><input id="dKm" type="number" inputmode="numeric" min="' + b.km_out + '" required></div>' + bransle(ut) + '</div>' +
+      '<div class="fieldrow2"><div class="field"><label for="dKm">Mätarställning, km</label><input id="dKm" type="number" inputmode="numeric" min="1" required></div>' + bransle(ut) + '</div>' +
+      '<p class="korda" id="dUtRad">Vid utlämningen: ' + b.km_out + ' km. <button type="button" class="mini" id="dRatta">Rätta</button></p>' +
+      '<div class="field" id="dUtFalt" hidden><label for="dKmUt">Mätarställning vid utlämningen, km</label><input id="dKmUt" type="number" inputmode="numeric" min="1" value="' + b.km_out + '"></div>' +
       '<p class="varning" id="dBrVarn" role="status" hidden>Mindre bränsle än vid utlämningen. Skriv in tillägget.</p>' + skick(b.skador_ut) +
       '<div class="fieldrow2"><div class="field"><label for="dOt">Tillägg, till exempel drivmedel</label><input id="dOt" type="text" maxlength="60"></div><div class="field"><label for="dOk">Belopp med moms, kr</label><input id="dOk" type="number" inputmode="decimal" min="0" step="0.01"></div></div>' +
       (kanSen ? '<label class="switch"><input type="checkbox" id="dSen"> Kom efter 07:00</label>' : '') +
       '<div id="dPris" aria-live="polite"></div><button class="btn btn-primary" type="submit">Ta emot och skapa fakturautkast</button></form>');
     function tillagg() { return { t: $('dOt').value.trim(), ore: Math.max(0, P.ore(+$('dOk').value || 0)) }; }
+    function kmUt() { return +$('dKmUt').value || 0; }
     function sen() { return !!$('dSen') && $('dSen').checked; }
     function visaPris() {
-      var q = P.settle(b, +$('dKm').value || 0, dag, sen()), t = tillagg();
+      var q = P.settle(Object.assign({}, b, { km_out: kmUt() }), +$('dKm').value || 0, dag, sen()), t = tillagg();
       $('dPris').innerHTML = !q ? '<p class="aempty">Fyll i mätarställningen så räknas slutpriset ut.</p>' :
         '<p class="korda">' + q.korda + ' km körda, ' + (q.ingar === Infinity ? 'fri körsträcka' : q.ingar + ' km ingår') + (q.forsenad ? '. Försenad ' + q.forsenad + ' dygn, räknas till i dag' : '') + (q.plan === 'helg' ? '. Helgpaketet gäller till måndag 07:00' : '') + '.</p>' +
         rader(q.rader.concat(t.ore ? [{ t: t.t || 'Tillägg', antal: 1, apris: t.ore, v: t.ore }] : [])) + '<p class="d-tot"><span>Slutpris</span><b>' + P.kr(q.total + t.ore) + '</b></p>';
@@ -256,12 +259,13 @@
       else if (!lagre && autoText && $('dOt').value === 'Drivmedel' && !$('dOk').value) { $('dOt').value = ''; autoText = false; }
       visaPris();
     });
+    $('dRatta').addEventListener('click', function () { $('dUtRad').hidden = true; $('dUtFalt').hidden = false; $('dKmUt').focus(); $('dKmUt').select(); });
     if ($('dSen')) $('dSen').addEventListener('change', visaPris);
-    ['dKm', 'dOt', 'dOk'].forEach(function (i) { $(i).addEventListener('input', visaPris); }); visaPris();
+    ['dKm', 'dKmUt', 'dOt', 'dOk'].forEach(function (i) { $(i).addEventListener('input', visaPris); }); visaPris();
     $('dForm').addEventListener('submit', function (e) {
-      e.preventDefault(); var p = las(d); p.ovrigt = tillagg(); p.helgSen = sen(); p.saker = p.km === sakerKm;
+      e.preventDefault(); var p = las(d); p.ovrigt = tillagg(); p.helgSen = sen(); p.kmUt = kmUt(); p.saker = p.km + ':' + p.kmUt === sakerKm;
       H.takeBack(b.id, p).then(function (f) { toast(b.bil + ' är tillbaka och ledig.'); visaFaktura(f.id, H.state()); },
-        function (f) { if (f.kod === 'rimlig') sakerKm = p.km; fel(f); });
+        function (f) { if (f.kod === 'rimlig') sakerKm = p.km + ':' + p.kmUt; fel(f); });
     });
   }
 
