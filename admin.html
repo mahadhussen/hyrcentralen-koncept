@@ -1,23 +1,25 @@
 <!doctype html><html lang="sv"><head><meta charset="utf-8">
-<title>Hyrcentralen — Admin</title>
+<title>Hyrcentralen, personal</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light"><meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/logo.png">
 <link rel="stylesheet" href="assets/styles.css">
 </head><body class="adminbody">
-<div id="adminRoot">
-  <div class="pinbox" id="pinbox">
-    <form class="pincard" id="pinForm" onsubmit="return false">
-      <img class="logo" src="assets/logo.png" alt="Hyrcentralen">
-      <h2>Personal</h2>
-      <p>Ange kod för att öppna adminvyn.</p>
-      <input type="password" id="pin" inputmode="numeric" placeholder="••••" maxlength="4" autocomplete="off">
-      <button class="btn btn-primary" id="pinBtn" style="width:100%;justify-content:center">Logga in</button>
-      <p class="pinerr" id="pinerr" hidden>Fel kod, försök igen.</p>
-      <p class="demo-note">Demokod: 1234</p>
-    </form>
-  </div>
+<div class="pinbox" id="pinbox"><form class="pincard" id="pinForm">
+  <img class="logo" src="assets/logo.png" alt="Hyrcentralen">
+  <h1>Personal</h1>
+  <label for="pin">Demokod: 1234</label>
+  <input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off">
+  <button class="btn btn-primary" type="submit">Öppna</button>
+  <p class="fel" id="pinerr" role="alert" hidden>Fel kod, försök igen.</p>
+</form></div>
+<div id="app" hidden>
+  <header class="ahead"><a class="a-logo" href="index.html"><img class="logo" src="assets/logo.png" alt="Hyrcentralen, till hemsidan"></a>
+    <nav class="atabs" id="flikar" aria-label="Personal"></nav>
+    <a class="btn btn-primary a-ny" href="boka.html?kanal=disk" target="hckund">Ny bokning</a></header>
+  <main class="amain" id="vy"></main>
+  <footer class="afot">Demo med påhittade kunder, bilar och regnummer. Allt sparas bara i den här webbläsaren. <button type="button" id="aterstall">Börja om demon</button></footer>
 </div>
-<script src="assets/data.js"></script>
-<script src="assets/store.js"></script>
-<script src="assets/admin.js"></script>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="assets/data.js"></script><script src="assets/pris.js"></script><script src="assets/store.js"></script><script src="assets/admin.js"></script>
 </body></html>
