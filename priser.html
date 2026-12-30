@@ -2,6 +2,7 @@
 <title>Hyrcentralen — Priser</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
+<link rel="icon" type="image/png" href="assets/logo.png">
 <link rel="stylesheet" href="assets/styles.css">
 </head><body>
 <header><div class="wrap"><nav>
@@ -32,11 +33,11 @@
 <section class="wrap" id="kalkyl"><div class="sec-head center"><span class="eyebrow">Priskalkyl</span><h2>Vad kostar din resa?</h2></div>
   <div class="calc"><div class="calc-in">
     <div class="field"><label>Bilklass</label><select id="cGroup"><option value="A">Grupp A — Liten</option><option value="B">Grupp B — Mellan / Kombi</option><option value="C">Grupp C — Komfort / Kombi</option><option value="D">Grupp D — Stor / 7-sits</option><option value="E">Grupp E — 9-sits</option><option value="F">Grupp F — Skåpbil 10–14 m³</option><option value="G">Grupp G — Skåpbil 18 m³</option></select></div>
-    <div class="field"><label>Antal dygn</label><input id="cDays" type="number" min="1" value="3"></div>
+    <div class="field"><label>Antal dygn</label><input id="cDays" type="number" min="1" max="60" value="3"></div>
     <div class="field"><label>Ungefärlig körsträcka (km)</label><input id="cKm" type="number" min="0" step="10" value="450"></div>
     <label class="chkrow"><input id="cFri" type="checkbox"> Fria km (obegränsat) i stället för 100 km/dygn</label>
     <label class="chkrow"><input id="cRed" type="checkbox"> Lägg till självriskreducering</label>
-  </div><div class="calc-out"><span class="lbl">Beräknad total</span><div class="calc-total"><span id="cTotal">0</span><small> kr</small></div>
+  </div><div class="calc-out"><span class="lbl">Beräknad total</span><div class="calc-total"><span id="cTotal"></span></div>
     <div class="calc-sub" id="cSummary"></div><ul class="break" id="cBreak"></ul><div class="hint" id="cHint"></div>
     <a class="btn btn-primary" id="cBook" href="boka.html" style="width:100%;justify-content:center;margin-top:18px">Boka den här bilen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     <p class="calcnote">Vi tar med din uträkning till bokningen.</p></div></div>
@@ -55,9 +56,9 @@
   <img class="flogo" src="assets/logo.png" alt="Hyrcentralen">
   <div class="fnav"><a href="bilar.html">Bilar</a><a href="priser.html">Priser</a><a href="avtalskund.html">Avtalskund</a><a href="forsakringshyra.html">Försäkringshyra</a><a href="kontakt.html">Kontakt</a></div>
   <div class="copyr">© 2026 Hyrcentralen Väst · Alla priser inkl. moms · Integritetspolicy · Cookies · <a class="stafflink" href="admin.html">Personal</a></div>
-  <div class="concept">Konceptförslag — inte Hyrcentralens officiella sida.</div>
+  <div class="concept">Konceptförslag, inte Hyrcentralens officiella sida.</div>
 </div></footer>
-<script>
+<script src="assets/data.js"></script><script src="assets/pris.js"></script><script>
 const DATA={"A": {"biltyp": "Liten", "model": "Kia Rio · Peugeot 208 · Seat Ibiza", "d100": 530, "exkm": 1.85, "dfri": 750, "exdygn": 600, "v700": 2495, "vfri": 2595, "weekend": 950, "selfRed": 60, "liabRed": 2500, "liab": 10000}, "B": {"biltyp": "Mellan / Kombi", "model": "Kia Ceed · Peugeot 308 · Audi Q2", "d100": 630, "exkm": 2.2, "dfri": 850, "exdygn": 700, "v700": 2695, "vfri": 2795, "weekend": 1100, "selfRed": 60, "liabRed": 2500, "liab": 10000}, "C": {"biltyp": "Komfort / Kombi", "model": "Skoda Octavia · Peugeot 3008 · Audi A4", "d100": 690, "exkm": 2.7, "dfri": 1100, "exdygn": 790, "v700": 3395, "vfri": 3495, "weekend": 1595, "selfRed": 60, "liabRed": 2500, "liab": 10000}, "D": {"biltyp": "Stor / 7-sits · Skåp", "model": "Peugeot 5008 · Audi A6 · Kia Sorento", "d100": 850, "exkm": 2.8, "dfri": 1395, "exdygn": 1050, "v700": 3995, "vfri": 5200, "weekend": 1895, "selfRed": 60, "liabRed": 2500, "liab": 10000}, "E": {"biltyp": "9-sits · Skåp", "model": "Ford Custom · Peugeot Expert · Fiat Jumpy", "d100": 995, "exkm": 3.0, "dfri": 1795, "exdygn": 1300, "v700": 4995, "vfri": 6895, "weekend": 3200, "selfRed": 100, "liabRed": 5000, "liab": 15000}, "F": {"biltyp": "Skåpbil 10–14 m³", "model": "Fiat Ducato · Mercedes Sprinter", "d100": 1450, "exkm": 3.5, "dfri": 2595, "exdygn": 1900, "v700": 6700, "vfri": 8995, "weekend": 4295, "selfRed": 150, "liabRed": 5000, "liab": 15000}, "G": {"biltyp": "Skåpbil 18 m³", "model": "Ford Transit · Mercedes Sprinter · VW Crafter", "d100": 1895, "exkm": 4.0, "dfri": 2995, "exdygn": 2200, "v700": 7700, "vfri": 9995, "weekend": 4795, "selfRed": 150, "liabRed": 5000, "liab": 15000}};const kr=n=>Math.round(n).toLocaleString('sv-SE');const dec=x=>x.toFixed(2).replace('.',',');
 const COLDUR={daily:['d100','exkm','dfri','exdygn'],week:['v700','vfri'],weekend:['weekend']};
 const note={daily:'100 km ingår per dygn · eller fria km utan gräns',week:'700 km ingår per vecka · eller fria km utan gräns',weekend:'Fredag e.m. till måndag 07:00 · fast helgpris'};
@@ -73,8 +74,11 @@ function closeOv(){ov.classList.remove('open');document.body.style.overflow='';}
 ov.addEventListener('click',e=>{if(e.target===ov)closeOv();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv();});
 document.querySelectorAll('tbody tr').forEach(tr=>{tr.addEventListener('click',()=>openG(tr.dataset.g));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openG(tr.dataset.g);}});});
 const el=['cGroup','cDays','cKm','cFri','cRed'].map(i=>document.getElementById(i));
-function calc(){const d=DATA[el[0].value],days=Math.max(1,parseInt(el[1].value)||1),km=Math.max(0,parseInt(el[2].value)||0);const fri=el[3].checked,red=el[4].checked;let base,exCost=0,rows=[];if(fri){base=d.dfri*days;rows.push([`Dygn fria km ${days} × ${kr(d.dfri)} kr`,base]);}else{base=d.d100*days;const incl=100*days,over=Math.max(0,km-incl);exCost=over*d.exkm;rows.push([`Dygn 100 km ${days} × ${kr(d.d100)} kr`,base]);rows.push([`Extra km ${over} × ${dec(d.exkm)} kr`,exCost]);}const redCost=red?d.selfRed*days:0;if(red)rows.push([`Självriskreducering ${days} × ${kr(d.selfRed)} kr`,redCost]);const total=base+exCost+redCost;document.getElementById('cTotal').textContent=kr(total);document.getElementById('cSummary').textContent=`Grupp ${el[0].value} · ${days} dygn · ${fri?'fria km':km+' km'}`;document.getElementById('cBreak').innerHTML=rows.map(r=>`<li><span>${r[0]}</span><b>${kr(r[1])} kr</b></li>`).join('');const h=document.getElementById('cHint');if(days>=7){h.className='hint show';h.textContent=`Tips: vid 7+ dygn kan veckopriset ${kr(d.v700)} kr (700 km) eller ${kr(d.vfri)} kr (fria km) bli billigare.`;}else h.className='hint';
-document.getElementById('cBook').href='boka.html?grupp='+el[0].value+'&dagar='+days+'&km='+km+(fri?'&fri=1':'')+(red?'&self=1':'');}
+function calc(){const g=el[0].value,days=Math.min(60,Math.max(1,parseInt(el[1].value)||1)),km=Math.max(0,parseInt(el[2].value)||0),fri=el[3].checked,red=el[4].checked,P=HCPris;
+const p=P.quote({group:g,days,km,fri,self:red});document.getElementById('cTotal').textContent=P.kr(p.total);document.getElementById('cSummary').textContent=`Grupp ${g}, ${days} dygn, ${fri?'fria km':km+' km'}`;
+document.getElementById('cBreak').innerHTML=p.rader.map(r=>`<li><span>${r.t}${r.antal>1?`, ${r.antal} × ${P.kr(r.apris)}`:''}</span><b>${P.kr(r.v)}</b></li>`).join('');
+const h=document.getElementById('cHint'),t=p.plan==='vecka'&&p.sparat>0?`Veckopriset är valt åt dig. Det är ${P.kr(p.sparat)} billigare än dygnspris.`:p.friBilligare?`Med fria km blir det ${P.kr(p.friBilligare)} billigare.`:'';h.textContent=t;h.className=t?'hint show':'hint';
+document.getElementById('cBook').href=`boka.html?grupp=${g}&dagar=${days}&km=${km}${fri?'&fri=1':''}${red?'&self=1':''}`;}
 el.forEach(e=>e.addEventListener('input',calc));calc();
 </script>
-</body></html>
+<script src="assets/nav.js"></script></body></html>

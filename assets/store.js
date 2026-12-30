@@ -1,161 +1,183 @@
-/* Hyrcentralen prototyp — delad datamotor.
-   En sanningskälla för priser och bokningar. Ingen siffra hittas på:
-   allt räknas ur HC_DATA som speglar hyrcentralen.com/priser. */
+/* Demons lager. En låda med bilar, bokningar och fakturautkast i webbläsaren.
+   All ändring går genom tx() så att två flikar aldrig kan ta samma bil.
+   I skarp drift byts den här filen mot en databas med samma regler. */
 (function (w) {
   'use strict';
-  var KEY = 'hc_bookings_v1';
-  var D = w.HC_DATA || {};
+  var KEY = 'hc_demo_v2', P = w.HCPris, D = w.HC_DATA;
 
-  function kr(n) { return Math.round(n).toLocaleString('sv-SE'); }
-  function dec(x) { return Number(x).toFixed(2).replace('.', ','); }
-  /* Lokalt datum, aldrig toISOString: den räknar i UTC och tappar ett dygn
-     för svensk tid (sommartid UTC+2). Ett tappat dygn är fel pris. */
-  function iso(d) {
-    var m = d.getMonth() + 1, day = d.getDate();
-    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
-  }
-  function parse(s) { var p = String(s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+  /* Q används inte i svenska registreringsnummer, så numren kan inte tillhöra någon. */
+  var FLOTTA = {
+    A: ['Kia Rio', 'Peugeot 208', 'Seat Ibiza', 'Kia Rio', 'Peugeot 208'],
+    B: ['Kia Ceed', 'Peugeot 308', 'Audi Q2', 'Kia Ceed', 'Peugeot 308'],
+    C: ['Skoda Octavia', 'Peugeot 3008', 'Audi A4', 'Skoda Octavia'],
+    D: ['Peugeot 5008', 'Audi A6', 'Kia Sorento'],
+    E: ['Ford Custom', 'Peugeot Expert', 'Fiat Jumpy'],
+    F: ['Fiat Ducato', 'Mercedes Sprinter', 'Fiat Ducato'],
+    G: ['Ford Transit', 'VW Crafter']
+  };
 
-  /* antal dygn mellan två datum, minst 1 */
-  function days(from, to) {
-    if (!from || !to) return 0;
-    var ms = parse(to) - parse(from);
-    var n = Math.round(ms / 86400000);
-    return n > 0 ? n : (n === 0 ? 1 : 0);
-  }
+  function idag() { return P.iso(new Date()); }
+  function read() { try { return JSON.parse(w.localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function write(s) { w.localStorage.setItem(KEY, JSON.stringify(s)); }
+  function fel(kod, text) { var e = new Error(text); e.kod = kod; return e; }
 
-  /* Deterministisk prisberäkning. Returnerar rader + total. */
-  function quote(o) {
-    var c = D[o.group];
-    var res = { rows: [], total: 0, days: 0, valid: false, error: null };
-    if (!c) { res.error = 'Okänd bilklass'; return res; }
-    var n = days(o.from, o.to);
-    if (!n) { res.error = 'Välj datum'; return res; }
-    res.days = n;
-
-    var isWeekend = false;
-    if (n === 3 && o.from) {
-      var wd = parse(o.from).getDay(); /* 5 = fredag */
-      isWeekend = (wd === 5);
-    }
-
-    if (o.fri) {
-      var base = c.dfri * n;
-      res.rows.push({ t: 'Fria km, ' + n + ' dygn × ' + kr(c.dfri) + ' kr', v: base });
-      res.total += base;
-    } else if (isWeekend && c.weekend < c.d100 * n) {
-      res.rows.push({ t: 'Helgpaket, fre–mån', v: c.weekend, hint: true });
-      res.total += c.weekend;
-    } else {
-      var b = c.d100 * n;
-      res.rows.push({ t: n + ' dygn × ' + kr(c.d100) + ' kr (100 km/dygn ingår)', v: b });
-      res.total += b;
-      var incl = 100 * n;
-      var over = Math.max(0, (+o.km || 0) - incl);
-      if (over > 0) {
-        var ex = over * c.exkm;
-        res.rows.push({ t: 'Extra km, ' + over + ' × ' + dec(c.exkm) + ' kr', v: ex });
-        res.total += ex;
-      } else {
-        res.rows.push({ t: 'Extra km, 0 av ' + incl + ' km ingår', v: 0 });
-      }
-    }
-    if (o.self) {
-      var s = c.selfRed * n;
-      res.rows.push({ t: 'Självriskreducering, ' + n + ' × ' + kr(c.selfRed) + ' kr', v: s });
-      res.total += s;
-    }
-
-    /* Ärligt tips: veckopris kan bli billigare */
-    if (n >= 7) {
-      var weeks = Math.ceil(n / 7);
-      var wk = (o.fri ? c.vfri : c.v700) * weeks;
-      if (wk < res.total) res.tip = 'Veckopris ' + kr(wk) + ' kr är billigare för ' + n + ' dygn. Vi ger dig det lägre priset.';
-    }
-    res.valid = true;
-    return res;
+  function state() {
+    var s = read();
+    if (!s || s.v !== 2 || (!s.rord && s.dag !== idag())) { s = seed(); write(s); }
+    return s;
   }
 
-  /* Slutkostnad vid återlämning: faktisk sträcka kan skilja från beräknad */
-  function settle(b) {
-    var c = D[b.group];
-    if (!c || b.km_in == null || b.km_out == null) return null;
-    var driven = Math.max(0, b.km_in - b.km_out);
-    var q = quote(b);
-    if (b.fri) return { driven: driven, extra: 0, total: q.total, base: q.total };
-    var incl = 100 * (q.days || 0);
-    var over = Math.max(0, driven - incl);
-    /* basen utan den uppskattade extra-km-raden */
-    var base = q.rows.filter(function (r) { return r.t.indexOf('Extra km') !== 0; })
-      .reduce(function (a, r) { return a + r.v; }, 0);
-    var extra = over * c.exkm;
-    return { driven: driven, incl: incl, over: over, extra: extra, base: base, total: base + extra, rate: c.exkm };
+  /* Läs, ändra och skriv som ett enda steg, låst mellan flikar. Kastar fn sparas inget. */
+  function tx(fn) {
+    function run() { var s = state(), r = fn(s); s.rord = true; write(s); return r; }
+    if (w.navigator && w.navigator.locks) return w.navigator.locks.request(KEY, run);
+    return new Promise(function (ok) { ok(run()); });
   }
 
-  function load() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+  /* En bil som är ute spärrar tills den är tillbaka, även om den är försenad. */
+  function sparrTill(b, dag) { return b.status === 'ute' && b.to < dag ? dag : b.to; }
+  function krock(s, bilId, from, to, utom) {
+    var dag = idag();
+    return s.bokningar.some(function (b) {
+      return b.bil === bilId && b.id !== utom && (b.status === 'bokad' || b.status === 'ute') &&
+        b.from <= to && from <= sparrTill(b, dag);
+    });
   }
-  function save(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  function lediga(s, group, from, to, utom) {
+    return s.bilar.filter(function (v) { return v.group === group && !v.verkstad && !krock(s, v.id, from, to, utom); });
   }
-  function add(b) {
-    var list = load();
-    /* Flera bokningar kan skapas samma millisekund, id måste ändå vara unikt */
-    var n = Date.now() % 1000000, id;
-    do { id = 'HC' + ('00000' + n).slice(-6); n = (n + 1) % 1000000; }
-    while (list.some(function (x) { return x.id === id; }));
-    b.id = id;
-    b.created = new Date().toISOString();
-    b.status = b.status || 'ny';
-    list.push(b);
-    save(list);
+  function hitta(s, id) {
+    var b = s.bokningar.filter(function (x) { return x.id === id; })[0];
+    if (!b) throw fel('saknas', 'Bokningen finns inte längre.');
     return b;
   }
-  function update(id, patch) {
-    var list = load();
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) { for (var k in patch) list[i][k] = patch[k]; }
-    }
-    save(list);
-  }
-  function remove(id) { save(load().filter(function (b) { return b.id !== id; })); }
+  function kravStatus(b, status, text) { if (b.status !== status) throw fel('status', text); }
 
-  /* Tillgänglighet: hur många bokningar överlappar ett datum per grupp */
-  function busyOn(dateStr, group) {
-    return load().filter(function (b) {
-      if (group && b.group !== group) return false;
-      if (b.status === 'avbokad') return false;
-      return b.from <= dateStr && dateStr < b.to;
-    }).length;
+  function kontrollera(o) {
+    if (!D[o.group]) throw fel('bil', 'Välj en bil.');
+    if (!P.giltigt(o.from) || !P.giltigt(o.to) || o.to < o.from) throw fel('datum', 'Välj giltiga datum.');
+    if (o.from < idag()) throw fel('datum', 'Hämtdagen har redan varit.');
+    if (P.days(o.from, o.to) > 60) throw fel('datum', 'Välj högst 60 dygn.');
+    if (!String(o.namn || '').trim()) throw fel('namn', 'Skriv ditt namn.');
+    if (String(o.tel || '').replace(/\D/g, '').length < 7) throw fel('tel', 'Skriv ett telefonnummer vi kan nå dig på.');
   }
 
-  /* Demodata så adminvyn aldrig står tom vid en visning.
-     Äldre demobokningar sparades utan pris och med fel status. De byts ut här,
-     riktiga bokningar från boka.html har alltid ett pris och lämnas orörda. */
-  function seedIfEmpty() {
-    var all = load(), ok = all.filter(function (b) { return b.pris != null; });
-    if (all.length && ok.length === all.length) return;
-    save(ok);
-    var t = new Date(), today = iso(t);
-    var demo = [
-      { group: 'C', from: addDays(today, -1), to: addDays(today, 2), km: 280, fri: false, self: true,
-        namn: 'Anna Lind', tel: '070 123 45 67', epost: 'anna@exempel.se', status: 'ute', km_out: 45120 },
-      { group: 'F', from: today, to: addDays(today, 1), km: 90, fri: false, self: false,
-        namn: 'Bygg & Co AB', tel: '031 45 67 89', epost: 'order@byggco.se', status: 'bekraftad' },
-      { group: 'A', from: addDays(today, 2), to: addDays(today, 5), km: 250, fri: false, self: false,
-        namn: 'Erik Sund', tel: '073 987 65 43', epost: 'erik@exempel.se', status: 'ny' },
-      { group: 'E', from: addDays(today, -4), to: addDays(today, -1), km: 250, fri: false, self: true,
-        namn: 'IK Ungdom', tel: '076 222 11 00', epost: 'kansli@ikungdom.se', status: 'klar',
-        km_out: 88010, km_in: 88395 }
-    ];
-    demo.forEach(function (d) { d.pris = quote(d).total; add(d); });
+  function laggTill(s, o, bil) {
+    var b = { id: 'HC-' + (s.nr++), bil: bil.id, group: o.group, from: o.from, to: o.to, km: Math.max(0, Math.round(+o.km || 0)),
+      fri: !!o.fri, self: !!o.self, namn: String(o.namn).trim(), tel: String(o.tel).trim(), epost: String(o.epost || '').trim(),
+      status: 'bokad', kanal: o.kanal || 'webb', ny: o.ny !== false, skapad: Date.now() };
+    b.pris = P.quote(b).total;
+    s.bokningar.push(b);
+    return b;
+  }
+
+  function book(o) {
+    return tx(function (s) {
+      kontrollera(o);
+      var fria = lediga(s, o.group, o.from, o.to);
+      if (!fria.length) throw fel('full', 'Grupp ' + o.group + ' är fullbokad de dagarna. Välj en annan bil eller ändra datum.');
+      return laggTill(s, o, fria[0]);
+    });
+  }
+  function cancel(id) {
+    return tx(function (s) { var b = hitta(s, id); kravStatus(b, 'bokad', 'Bara en bokning som inte är utlämnad kan avbokas.'); b.status = 'avbokad'; b.ny = false; return b; });
+  }
+  function seen(id) { return tx(function (s) { var b = hitta(s, id); b.ny = false; return b; }); }
+
+  function handOut(id, p) {
+    return tx(function (s) {
+      var b = hitta(s, id);
+      kravStatus(b, 'bokad', 'Bokningen är redan utlämnad eller avbokad.');
+      if (b.from > idag()) throw fel('datum', 'Hyran börjar först ' + b.from + '.');
+      var bil = p.bil || b.bil, till = b.to < idag() ? idag() : b.to;
+      if (!lediga(s, b.group, idag(), till, b.id).some(function (v) { return v.id === bil; })) throw fel('bil', 'Bilen är upptagen. Välj en annan i listan.');
+      if (!(p.km > 0)) throw fel('km', 'Fyll i mätarställningen.');
+      if (!p.sign) throw fel('sign', 'Kunden behöver skriva under eller skriva sitt namn.');
+      b.bil = bil; b.status = 'ute'; b.ny = false; b.km_out = Math.round(p.km);
+      b.bransle_ut = p.bransle; b.skador_ut = p.skador || []; b.not_ut = p.not || ''; b.sign = p.sign;
+      return b;
+    });
+  }
+
+  function fakturera(s, b, q, ovrigt, dag) {
+    var rader = q.rader.slice();
+    if (ovrigt && ovrigt.ore > 0) rader.push({ t: ovrigt.t || 'Övrigt', antal: 1, apris: ovrigt.ore, v: ovrigt.ore });
+    var total = rader.reduce(function (a, r) { return a + r.v; }, 0), m = P.moms(total);
+    var f = { id: 'U-' + (s.fnr++), bokning: b.id, namn: b.namn, dag: dag, rader: rader, total: total, netto: m.netto, moms: m.moms, status: 'utkast' };
+    s.fakturor.push(f);
+    b.slutpris = total;
+    return f;
+  }
+  function takeBack(id, p) {
+    return tx(function (s) {
+      var b = hitta(s, id);
+      kravStatus(b, 'ute', 'Bilen är redan återlämnad.');
+      if (!(p.km >= b.km_out)) throw fel('km', 'Mätaren kan inte visa mindre än vid utlämningen (' + b.km_out + ' km).');
+      if (p.ovrigt && p.ovrigt.ore > 0 && !p.ovrigt.t) throw fel('ovrigt', 'Skriv vad tillägget gäller.');
+      var q = P.settle(b, Math.round(p.km), idag());
+      b.status = 'klar'; b.km_in = Math.round(p.km); b.inlamnad = idag();
+      b.bransle_in = p.bransle; b.skador_in = p.skador || []; b.not_in = p.not || '';
+      return fakturera(s, b, q, p.ovrigt, idag());
+    });
+  }
+  function approve(fid) {
+    return tx(function (s) {
+      var f = s.fakturor.filter(function (x) { return x.id === fid; })[0];
+      if (!f) throw fel('saknas', 'Utkastet finns inte.');
+      f.status = 'godkand';
+      return f;
+    });
+  }
+  function workshop(bilId, on) {
+    return tx(function (s) {
+      var v = s.bilar.filter(function (x) { return x.id === bilId; })[0];
+      if (on && s.bokningar.some(function (b) { return b.bil === bilId && b.status === 'ute'; })) throw fel('ute', 'Bilen är ute hos en kund.');
+      v.verkstad = !!on;
+      return v;
+    });
+  }
+  function reset() { var s = seed(); write(s); return s; }
+
+  /* Påhittade kunder. Telefonnumren ligger i PTS serie för påhittade nummer. */
+  function seed() {
+    var t = idag(), d = function (n) { return P.addDays(t, n); };
+    var s = { v: 2, dag: t, rord: false, nr: 1041, fnr: 1, bilar: [], bokningar: [], fakturor: [] }, i = 101;
+    Object.keys(FLOTTA).forEach(function (g) {
+      FLOTTA[g].forEach(function (m) { s.bilar.push({ id: 'QAA ' + i, group: g, modell: m, matare: 12000 + (i * 7919) % 60000, verkstad: false }); i++; });
+    });
+    var bil = function (g, n) { return s.bilar.filter(function (v) { return v.group === g; })[n]; };
+    bil('B', 4).verkstad = true;
+    [ ['A', 0, -2, 1, 'Anna Lind', 'ute', 350], ['A', 1, 0, 2, 'Omar Said', 'bokad', 180], ['A', 2, 3, 6, 'Erik Sund', 'bokad', 250],
+      ['B', 0, -3, 0, 'Maja Ek', 'ute', 420], ['B', 1, 0, 1, 'Sofia Berg', 'bokad', 90], ['B', 2, 1, 4, 'Nils Åberg', 'bokad', 300],
+      ['C', 0, -5, -1, 'Leila Karimi', 'ute', 380], ['C', 1, 2, 9, 'Johan Falk', 'bokad', 700],
+      ['D', 0, -1, 6, 'Familjen Holm', 'ute', 650], ['D', 1, 0, 3, 'Petra Nyman', 'bokad', 280],
+      ['E', 0, -4, -1, 'IK Exempel', 'klar', 385], ['E', 1, 4, 6, 'Kör & Co', 'bokad', 200],
+      ['F', 0, 0, 0, 'Bygg Exempel AB', 'ute', 80], ['F', 1, 0, 1, 'Flytt Exempel AB', 'bokad', 120], ['F', 2, 1, 2, 'Karin Öst', 'bokad', 60],
+      ['G', 0, -1, 0, 'Möbel Exempel AB', 'ute', 140], ['G', 1, -3, -2, 'Ali Hassan', 'klar', 95]
+    ].forEach(function (r, n) {
+      var v = bil(r[0], r[1]);
+      var b = laggTill(s, { group: r[0], from: d(r[2]), to: d(r[3]), km: r[6], fri: false, self: n % 3 === 0, namn: r[4],
+        tel: '070-174 06 ' + (10 + n), epost: '', kanal: n % 2 ? 'disk' : 'webb', ny: false }, v);
+      if (r[5] === 'bokad') return;
+      b.status = r[5]; b.km_out = v.matare; b.bransle_ut = 'Full'; b.skador_ut = []; b.sign = { namn: r[4] };
+      if (r[5] === 'klar') {
+        b.km_in = b.km_out + r[6]; b.inlamnad = b.to; b.bransle_in = 'Full'; b.skador_in = [];
+        fakturera(s, b, P.settle(b, b.km_in, b.to), null, b.to).status = n === 16 ? 'godkand' : 'utkast';
+      }
+    });
+    return s;
   }
 
   w.HC = {
-    kr: kr, dec: dec, iso: iso, days: days, addDays: addDays,
-    quote: quote, settle: settle,
-    load: load, add: add, update: update, remove: remove,
-    busyOn: busyOn, seedIfEmpty: seedIfEmpty, data: D
+    state: state, idag: idag, book: book, cancel: cancel, seen: seen, handOut: handOut, takeBack: takeBack, approve: approve, workshop: workshop, reset: reset,
+    lediga: function (g, from, to, utom) { return lediga(state(), g, from, to, utom); },
+    bil: function (s, id) { return s.bilar.filter(function (v) { return v.id === id; })[0]; },
+    sparrTill: sparrTill,
+    onChange: function (fn) { w.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) fn(); }); },
+    esc: function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); },
+    datum: function (x) {
+      var dt = P.parse(x);
+      return ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'][dt.getDay()] + ' ' + dt.getDate() + ' ' + ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'][dt.getMonth()];
+    }
   };
 })(window);

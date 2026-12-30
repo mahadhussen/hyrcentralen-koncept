@@ -1,116 +1,109 @@
-/* Bokningssidan: live prisberäkning medan kunden fyller i. */
+/* Kundens bokning: datum, bil, uppgifter. Bilen låses i samma stund som kunden bokar. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var D = window.HC_DATA, H = window.HC;
+  var H = window.HC, P = window.HCPris, D = window.HC_DATA, esc = H.esc;
+  var grupper = Object.keys(D), vald = null, skickar = false;
+  var q = new URLSearchParams(location.search), idag = H.idag();
+  var tal = function (n) { var x = parseInt(q.get(n), 10); return x >= 0 ? x : null; };
 
-  /* fyll klassväljaren */
-  var sel = $('bGroup');
-  Object.keys(D).forEach(function (g) {
-    var o = document.createElement('option');
-    o.value = g;
-    o.textContent = 'Grupp ' + g + ' — ' + D[g].name + ' (' + D[g].seats + ')';
-    sel.appendChild(o);
-  });
+  /* ta emot val från startsidan, bilsidan och priskalkylen */
+  var from = P.giltigt(q.get('from')) && q.get('from') >= idag ? q.get('from') : idag;
+  var to = P.giltigt(q.get('to')) && q.get('to') >= from ? q.get('to') : P.addDays(from, Math.min(tal('dagar') || 1, 60));
+  $('bFrom').value = from; $('bFrom').min = idag; $('bTo').value = to;
+  if (tal('km') != null) $('bKm').value = tal('km');
+  $('bFri').checked = q.get('fri') === '1';
+  $('bSelf').checked = q.get('self') === '1';
 
-  /* Röd tråd: ta emot val från prislistan och kalkylen */
-  var today = H.iso(new Date());
-  var p = new URLSearchParams(location.search);
-  var grupp = p.get('grupp');
-  var dagar = parseInt(p.get('dagar'), 10);
-  var km = parseInt(p.get('km'), 10);
+  $('bList').innerHTML = grupper.map(function (g) {
+    var c = D[g];
+    return '<label class="bilrad" data-g="' + g + '"><input type="radio" name="grupp" value="' + g + '">' +
+      '<img src="assets/car-' + g + '.jpg" alt="" width="190" height="120">' +
+      '<span class="b-namn"><b>' + esc(c.name) + '</b><span>' + esc(c.model) + '</span><span>Grupp ' + g + ', ' + esc(c.seats) + '</span></span>' +
+      '<span class="b-ledig"></span><span class="b-pris"><b></b><span></span></span></label>';
+  }).join('');
+  var rader = {};
+  document.querySelectorAll('.bilrad').forEach(function (r) { rader[r.dataset.g] = r; });
 
-  $('bFrom').value = today;
-  $('bFrom').min = today;
-  $('bTo').value = H.addDays(today, dagar > 0 ? dagar : 3);
-  if (grupp && D[grupp]) sel.value = grupp;
-  if (km >= 0 && !isNaN(km)) $('bKm').value = km;
-  if (p.get('fri') === '1') $('bFri').checked = true;
-  if (p.get('self') === '1') $('bSelf').checked = true;
-
-  /* visa att uträkningen följde med */
-  if (grupp || dagar || km) {
-    var note = document.createElement('div');
-    note.className = 'carryover';
-    note.textContent = 'Vi tog med din uträkning från prislistan. Ändra fritt, priset räknas om direkt.';
-    var form = document.getElementById('bokaForm');
-    form.insertBefore(note, form.firstChild);
+  function val(g) {
+    return { group: g || vald, from: $('bFrom').value, to: $('bTo').value, km: +$('bKm').value || 0, fri: $('bFri').checked, self: $('bSelf').checked,
+      namn: $('bNamn').value, tel: $('bTel').value, epost: $('bEpost').value };
   }
-
-  function current() {
-    return {
-      group: sel.value,
-      from: $('bFrom').value,
-      to: $('bTo').value,
-      km: +$('bKm').value || 0,
-      fri: $('bFri').checked,
-      self: $('bSelf').checked,
-      namn: $('bNamn').value.trim(),
-      tel: $('bTel').value.trim(),
-      epost: $('bEpost').value.trim()
-    };
+  function felmeddelande(text, falt) {
+    $('bErr').textContent = text || ''; $('bErr').hidden = !text;
+    ['bNamn', 'bTel', 'bFrom', 'bTo'].forEach(function (i) { $(i).removeAttribute('aria-invalid'); });
+    if (falt) { $(falt).setAttribute('aria-invalid', 'true'); $(falt).focus(); }
   }
 
   function render() {
-    var o = current();
-    $('bTo').min = o.from || today;
-    if (o.from && o.to && o.to <= o.from) $('bTo').value = H.addDays(o.from, 1);
-    $('kmField').style.display = o.fri ? 'none' : '';
-
-    var c = D[o.group];
-    var r = H.quote(current());
-    var busy = o.from ? H.busyOn(o.from, o.group) : 0;
-
-    var rows = r.valid ? r.rows.map(function (x) {
-      return '<li><span>' + x.t + '</span><b>' + H.kr(x.v) + ' kr</b></li>';
-    }).join('') : '';
-
-    $('bSummary').innerHTML =
-      '<div class="sumcar"><img src="assets/car-' + o.group + '.jpg" alt="' + c.model + '">' +
-        '<div><div class="sumgrp">Grupp ' + o.group + '</div><div class="sumname">' + c.name + '</div>' +
-        '<div class="summodel">' + c.model + '</div></div></div>' +
-      (r.valid
-        ? '<div class="sumtotal"><span class="lbl">Beräknat pris</span>' +
-            '<div class="tot">' + H.kr(r.total) + '<small> kr</small></div>' +
-            '<div class="sumdays">' + r.days + ' dygn · ' + (o.fri ? 'fria km' : o.km + ' km') + '</div></div>' +
-          '<ul class="sumrows">' + rows + '</ul>' +
-          (r.tip ? '<div class="sumtip">' + r.tip + '</div>' : '') +
-          (busy ? '<div class="sumbusy">' + busy + ' bokning' + (busy > 1 ? 'ar' : '') + ' i grupp ' + o.group + ' den dagen. Vi bekräftar tillgång.</div>' : '')
-        : '<div class="sumempty">' + (r.error || 'Fyll i datum') + '</div>') +
-      '<div class="sumfine">Alla priser inklusive moms. Självrisk ' +
-        H.kr(o.self ? (o.group <= 'D' ? 2500 : 5000) : (o.group <= 'D' ? 10000 : 15000)) +
-        ' kr' + (o.self ? ' med reducering' : '') + '.</div>';
+    var o = val(), n = P.days(o.from, o.to), ok = n > 0 && o.from >= H.idag() && n <= 60;
+    $('bTo').min = o.from || idag;
+    $('kmField').classList.toggle('av', o.fri); $('bKm').disabled = o.fri;
+    var fria = {};
+    grupper.forEach(function (g) { fria[g] = ok ? H.lediga(g, o.from, o.to).length : 0; });
+    if (!vald) vald = D[q.get('grupp')] ? q.get('grupp') : grupper.filter(function (g) { return fria[g]; })[0] || null;
+    grupper.forEach(function (g) {
+      var r = rader[g], p = P.quote(val(g)), full = ok && !fria[g];
+      r.querySelector('input').checked = g === vald;
+      r.querySelector('input').disabled = !fria[g];
+      r.classList.toggle('on', g === vald); r.classList.toggle('full', full);
+      var l = r.querySelector('.b-ledig');
+      l.textContent = !ok ? '' : full ? 'Fullbokad' : fria[g] === 1 ? 'Sista bilen' : fria[g] + ' lediga';
+      l.classList.toggle('sista', fria[g] === 1);
+      r.querySelector('.b-pris b').textContent = ok && p.valid ? P.kr(p.total) : '';
+      r.querySelector('.b-pris span').textContent = ok ? P.plural(n, 'dygn', 'dygn') : '';
+    });
+    $('bPeriod').textContent = ok ? H.datum(o.from) + ' till ' + H.datum(o.to) + ', ' + n + ' dygn' : n > 60 ? 'Välj högst 60 dygn' : 'Välj giltiga datum';
+    summering(val(), ok, fria);
   }
 
-  ['bGroup', 'bFrom', 'bTo', 'bKm', 'bFri', 'bSelf'].forEach(function (id) {
-    $(id).addEventListener('input', render);
-    $(id).addEventListener('change', render);
-  });
-  render();
+  function summering(o, ok, fria) {
+    var s = $('bSummary'), p = vald && ok ? P.quote(o) : null, gar = !!p && fria[vald] > 0;
+    $('bSubmit').disabled = !gar || skickar;
+    $('bBar').hidden = !gar;
+    if (!p) { s.innerHTML = '<p class="sumempty">' + (vald ? 'Välj giltiga datum så räknas priset ut.' : 'Välj en bil i listan.') + '</p>'; return; }
+    $('bBarPris').textContent = P.kr(p.total); $('bBarBil').textContent = D[vald].name;
+    s.innerHTML = '<div class="s-topp"><b>' + esc(D[vald].name) + '</b><span>' + (gar ? H.datum(o.from) + ' till ' + H.datum(o.to) : 'Fullbokad de dagarna. Välj en annan bil.') + '</span></div>' +
+      '<div class="s-tot">' + P.kr(p.total) + '</div>' +
+      '<ul class="sumrows">' + p.rader.map(function (r) { return '<li><span>' + r.t + (r.antal > 1 ? ', ' + r.antal + ' × ' + P.kr(r.apris) : '') + '</span><b>' + P.kr(r.v) + '</b></li>'; }).join('') + '</ul>' +
+      (p.plan !== 'dygn' && p.sparat > 0 ? '<p class="sumtip">Vi valde ' + (p.plan === 'helg' ? 'helgpaketet' : 'veckopriset') + ' åt dig. Det är ' + P.kr(p.sparat) + ' billigare än dygnspris.</p>' : '') +
+      (p.friBilligare ? '<p class="sumtip">Med fria km blir det ' + P.kr(p.friBilligare) + ' billigare. <button type="button" id="bTaFri">Byt till fria km</button></p>' : '') +
+      '<p class="sumfine">Moms ingår. ' + (o.fri ? 'Fri körsträcka.' : p.ingar + ' km ingår, sedan ' + P.kr(P.ore(D[vald].exkm)) + ' per km. Slutpriset räknas på den sträcka du kör.') +
+      ' Självrisk vid skada: ' + P.kr(P.sjalvrisk(vald, o.self)) + '.</p>';
+    if ($('bTaFri')) $('bTaFri').addEventListener('click', function () { $('bFri').checked = true; render(); $('bFri').focus(); });
+  }
 
-  /* skicka bokning */
-  $('bSubmit').addEventListener('click', function () {
-    var o = current();
-    var r = H.quote(o);
-    if (!r.valid) { alert('Välj giltiga datum.'); return; }
-    if (!o.namn || !o.tel) { alert('Fyll i namn och telefon så vi kan bekräfta.'); return; }
-    o.pris = r.total;
-    var b = H.add(o);
-    var ov = $('bOverlay');
-    $('bModal').innerHTML =
-      '<div class="m-body" style="text-align:center">' +
-        '<div class="okmark">✓</div>' +
-        '<h3>Tack ' + b.namn.split(' ')[0] + '!</h3>' +
-        '<p class="m-model">Din förfrågan är mottagen. Vi hör av oss på ' + b.tel + ' för att bekräfta.</p>' +
-        '<ul class="m-list"><li><span>Bokningsnummer</span><b>' + b.id + '</b></li>' +
-        '<li><span>Bilklass</span><b>Grupp ' + b.group + ' — ' + D[b.group].name + '</b></li>' +
-        '<li><span>Datum</span><b>' + b.from + ' → ' + b.to + '</b></li>' +
-        '<li><span>Beräknat pris</span><b>' + H.kr(b.pris) + ' kr</b></li></ul>' +
-        '<a class="btn btn-primary" href="index.html" style="width:100%;justify-content:center">Till startsidan</a>' +
-        '<p class="demo-note">Prototyp: bokningen syns nu i adminvyn.</p>' +
-      '</div>';
-    ov.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    ov.addEventListener('click', function (e) { if (e.target === ov) { ov.classList.remove('open'); document.body.style.overflow = ''; } });
+  $('bList').addEventListener('change', function (e) { vald = e.target.value; felmeddelande(''); render(); });
+  $('bFrom').addEventListener('change', function () { if (P.giltigt($('bFrom').value) && !($('bTo').value >= $('bFrom').value)) $('bTo').value = P.addDays($('bFrom').value, 1); });
+  ['bFrom', 'bTo', 'bKm', 'bFri', 'bSelf'].forEach(function (i) { ['input', 'change'].forEach(function (ev) { $(i).addEventListener(ev, function () { felmeddelande(''); render(); }); }); });
+  $('bBarKnapp').addEventListener('click', function () { $('uppgifter').scrollIntoView(); $('bNamn').focus({ preventScroll: true }); });
+  H.onChange(function () { if ($('bokaForm')) render(); });
+
+  $('bokaForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (skickar) return;
+    skickar = true; $('bSubmit').disabled = true;
+    H.book(val()).then(klar, function (f) {
+      skickar = false; render();
+      felmeddelande(f.kod ? f.message : 'Bokningen kunde inte sparas i den här webbläsaren. Prova ett vanligt fönster i stället för privat läge.', { namn: 'bNamn', tel: 'bTel', datum: 'bFrom' }[f.kod]);
+    });
   });
+
+  function klar(b) {
+    var bil = H.bil(H.state(), b.bil), p = P.quote(b), m = $('bokning');
+    m.innerHTML = '<div class="klart"><div class="k-bild"><img src="assets/car-' + b.group + '.jpg" alt=""></div><div class="k-text">' +
+      '<h1 tabindex="-1" id="kRub">Bilen är din, ' + esc(b.namn.split(' ')[0]) + '</h1>' +
+      '<p class="k-ing">Bokningen är klar och bilen är reserverad. Du behöver inte ringa.</p>' +
+      '<dl><dt>Bokning</dt><dd>' + b.id + '</dd><dt>Bil</dt><dd>' + esc(bil.modell) + ', ' + b.bil + '</dd>' +
+      '<dt>Hämta</dt><dd>' + H.datum(b.from) + '</dd><dt>Lämna</dt><dd>' + H.datum(b.to) + (p.plan === 'helg' ? ', senast 07:00 om det är måndag' : '') + '</dd>' +
+      '<dt>Beräknat pris</dt><dd>' + P.kr(b.pris) + '</dd></dl>' +
+      '<div class="k-knappar"><a class="btn btn-primary" href="admin.html" target="hcpersonal">Se den i disken</a><button type="button" class="btn btn-ghost" id="kAv">Avboka</button><a class="btn btn-ghost" href="index.html">Till startsidan</a></div>' +
+      '<p class="demo-not" id="kNot">Demo: bokningen sparas bara i den här webbläsaren.</p></div></div>';
+    window.scrollTo(0, 0); $('kRub').focus({ preventScroll: true });
+    $('kAv').addEventListener('click', function () {
+      H.cancel(b.id).then(function () { $('kRub').textContent = 'Bokningen är avbokad'; m.querySelector('.k-ing').textContent = 'Bilen är ledig för nästa kund.'; $('kAv').remove(); $('kRub').focus(); },
+        function (f) { $('kNot').textContent = f.message; });
+    });
+  }
+  render();
 })();
